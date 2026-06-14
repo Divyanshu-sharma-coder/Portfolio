@@ -1,0 +1,47 @@
+node_modules
+dist
+.env
+.env.local
+.env.*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+.vite
+*.tsbuildinfo
+.eslintcache
+coverage
+.DS_Store
+Thumbs.db
+# ==========================================
+# CUSTOM PRIVATE FILES & CUSTOM BACKEND DATA
+# ==========================================
+# If you have a folder literally called "private", ignore it completely:
+private/
+/private
+
+# If you store any raw data, mock databases, configuration JSONs, or secrets:
+*.json.local
+config/local.json
+secrets/
+
+# Backend runtime files (in case you have a local node server script)
+.npm/
+.yarn/
+.pnpm-store/
+
+# Firebase / Supabase / Vercel local dev state folders (if used)
+.firebase/
+.supabase/
+.vercel/
+.netlify/
+
+# System and IDE project settings (Stops VS Code / WebStorm configs from uploading)
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
