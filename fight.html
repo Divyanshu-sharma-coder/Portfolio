@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Erangel Docks - Cinematic Masterpiece Loop</title>
+    <style>
+        body { margin: 0; background: #a4c2cb; overflow: hidden; cursor: crosshair; user-select: none; }
+        canvas { display: block; }
+        #ui-container {
+            position: absolute; top: 20px; left: 20px; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            pointer-events: none; color: #111; z-index: 10;
+        }
+        #instructions { font-weight: bold; text-shadow: 1px 1px 2px white; margin-bottom: 5px; }
+        #fireBtn {
+            position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+            padding: 15px 40px; font-size: 22px; font-weight: bold; color: white;
+            background: linear-gradient(to bottom, #ff3333, #b30000);
+            border: 3px solid #fff; border-radius: 50px; cursor: pointer;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.4), inset 0 2px 5px rgba(255,255,255,0.5);
+            text-shadow: 1px 1px 3px black; pointer-events: auto; letter-spacing: 1px;
+            transition: all 0.1s ease; z-index: 10;
+        }
+        #fireBtn:active { transform: translateX(-50%) scale(0.95); box-shadow: 0 4px 8px rgba(0,0,0,0.4); }
+        #fireBtn:disabled { background: #555; color: #aaa; border-color: #777; cursor: not-allowed; }
+        
+        #victoryBanner {
+            position: absolute; top: 35%; left: 50%; transform: translate(-50%, -50%) scale(0.8);
+            font-family: 'Impact', 'Arial Black', sans-serif; font-size: 5rem;
+            color: #f3a913; text-align: center; pointer-events: none;
+            text-shadow: 0px 4px 0px #000, 0px 8px 20px rgba(0,0,0,0.8);
+            opacity: 0; transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            letter-spacing: 2px; z-index: 20;
+        }
+        #victoryBanner.show { opacity: 1; transform: translate(-50%, -50%) scale(1.0); }
+    </style>
+</head>
+<body>
+<div id="ui-container">
+    <div id="instructions">ERANGEL SURVIVAL<br>Sandbox mode active. Look around and shoot!</div>
+</div>
+
+<div id="victoryBanner">WINNER WINNER<br>CHICKEN DINNER!</div>
+
+<button id="fireBtn">FIRE AKM</button>
+
+<script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+
+    // --- 1. CONFIGURATION & PALETTES ---
+    const VOXEL_SIZE = 0.25;
+    let globalTimeScale = 1.0; 
+    let controlsLocked = false;
+
+    const COLORS = {
+        skin:   0xd2b48c, shirt:  0xeeeeee, tie:     0x222222, jeans:   0x3b5998,
+        boots:  0x1a1a1a, belt:   0x4a3018, helmet: 0x2a2a2a, visor:  0x050505,
+        flash:  0xffaa00, akmSteel: 0x28292a, akmWood: 0x8a4513,
+        concrete: 0x82878d, wheat: 0xd2af5d, dirt: 0x544338, warehouse: 0x8b5a42,
+        craneYellow: 0xdb9a1a,
+        contRed:  0x9e2a2b, contBlue: 0x1f4068, contYellow: 0xcc8e35, contGreen: 0x2e5a44, contTeal: 0x104f55,
+        dropRed:  0xa31d1d, dropBlue: 0x1a365d,
+        zombieSkin: 0x567d46, zombieShirt: 0x2cbaa8, zombiePants: 0x3c448e,
+        angryRed: 0xff0000, mouthDark: 0x150505
+    };
+
+    const charVoxels = [];
+    const envVoxels = [];
+
+    function addChar(x, y, z, color) { charVoxels.push({ pos: [x, y, z], color: color }); }
+    function addEnv(x, y, z, color) { envVoxels.push({ pos: [x, y, z], color: color }); }
+
+    function addVoxelBox(xStart, yStart, zStart, width, height, depth, color) {
+        for (let x = xStart; x < xStart + width; x++) {
+            for (let y = yStart; y < yStart + height; y++) {
+                for (let z = zStart; z < zStart + depth; z++) {
+                    if (x === xStart || x === xStart + width - 1 || 
+                        y === yStart || y === yStart + height - 1 || 
+                        z === zStart || z === zStart + depth - 1) {
+                        addEnv(x, y, z, color);
+                    }
+                }
+            }
+        }
+    }
+
+    // --- 2. MAP ENVIRONMENT GENERATION ---
+    const radius = 32;
+    for (let x = -radius; x <= radius; x++) {
+        for (let z = -radius; z <= radius; z++) {
+            if (x * x + z * z <= radius * radius) {
+                addEnv(x, -2, z, COLORS.dirt);
+                let groundColor = COLORS.concrete;
+                if (z < -4 || x < -20 || x > 20) groundColor = COLORS.wheat;
+                addEnv(x, -1, z, groundColor);
+            }
+        }
+    }
+
+    addVoxelBox(-16, 0, -6,  5, 4, 10, COLORS.contGreen);
+    addVoxelBox(-15, 4, -5,  5, 4, 10, COLORS.contRed);
+    addVoxelBox(-9,  0, -12, 5, 4, 12, COLORS.contTeal);
+    addVoxelBox(6,   0, -14, 5, 4, 12, COLORS.contYellow);
+    addVoxelBox(12,  0, -8,  5, 4, 10, COLORS.contGreen);
+    addVoxelBox(7,   4, -10, 5, 4, 10, COLORS.contRed);
+    addVoxelBox(-22, 0, -20, 10, 6, 8, COLORS.warehouse);
+    
+    const cX = -16, cZ = -18;
+    addVoxelBox(cX, 0, cZ, 2, 22, 2, COLORS.craneYellow);
+    addVoxelBox(cX + 8, 0, cZ, 2, 22, 2, COLORS.craneYellow);
+    addVoxelBox(cX, 0, cZ + 8, 2, 22, 2, COLORS.craneYellow);
+    addVoxelBox(cX + 8, 0, cZ + 8, 2, 22, 2, COLORS.craneYellow);
+    addVoxelBox(cX - 4, 22, cZ - 2, 24, 3, 12, COLORS.craneYellow);
+
+    const dropX = 11, dropZ = 2;
+    addVoxelBox(dropX, 0, dropZ, 4, 2, 4, COLORS.dropRed);
+    addVoxelBox(dropX, 2, dropZ, 4, 1, 4, COLORS.dropBlue);
+
+    // --- 3. PLAYER SURVIVOR & AKM RIFLE GENERATION ---
+    for (let y = 0; y <= 3; y++) {
+        for (let z = -1; z <= 1; z++) {
+            for (let x = -2; x <= -1; x++) addChar(x, y, z, y === 0 ? COLORS.boots : COLORS.jeans);
+            for (let x = 1; x <= 2; x++) addChar(x, y, z, y === 0 ? COLORS.boots : COLORS.jeans);
+        }
+    }
+    for (let x = -3; x <= 3; x++) {
+        for (let z = -2; z <= 2; z++) addChar(x, 4, z, (x===-3 || x===3 || z===-2 || z===2) ? COLORS.belt : COLORS.jeans);
+    }
+    for (let y = 5; y <= 9; y++) {
+        for (let x = -3; x <= 3; x++) {
+            for (let z = -2; z <= 2; z++) {
+                let c = COLORS.shirt;
+                if (z === 2 && x === 0 && y <= 8) c = COLORS.tie;
+                if ((x === -2 || x === 2) && (z === 2 || z === -2)) c = COLORS.belt;
+                if (y === 9 && (x === -2 || x === 2)) c = COLORS.belt; 
+                if (y === 9 && x === 0 && z === 2) c = COLORS.skin; 
+                if(x===-3 || x===3 || z===-2 || z===2 || y===9) addChar(x, y, z, c);
+            }
+        }
+    }
+    for (let y = 5; y <= 8; y++) {
+        for (let z = -1; z <= 1; z++) {
+            addChar(4, y, z, y <= 6 ? COLORS.belt : COLORS.shirt);
+            addChar(-4, y + 2, z, y <= 5 ? COLORS.belt : COLORS.shirt);
+        }
+    }
+    const gunX = -4, gunY = 8;
+    for (let z = -4; z <= -1; z++) addChar(gunX, gunY, z, COLORS.akmWood);
+    for (let z = 0; z <= 3; z++) { addChar(gunX, gunY, z, COLORS.akmSteel); addChar(gunX, gunY + 1, z, COLORS.akmSteel); }
+    addChar(gunX, gunY - 1, 0, COLORS.akmWood);
+    addChar(gunX, gunY - 1, 2, COLORS.akmSteel); addChar(gunX, gunY - 2, 3, COLORS.akmSteel); 
+    for (let z = 4; z <= 6; z++) addChar(gunX, gunY, z, COLORS.akmWood);
+    for (let z = 4; z <= 9; z++) addChar(gunX, gunY + 1, z, COLORS.akmSteel);
+    for (let z = 7; z <= 11; z++) addChar(gunX, gunY, z, COLORS.akmSteel);
+    addChar(gunX, gunY + 1, 11, COLORS.akmSteel);
+
+    for (let y = 10; y <= 16; y++) {
+        for (let x = -4; x <= 4; x++) {
+            for (let z = -4; z <= 4; z++) {
+                if ((Math.abs(x) === 4) && (Math.abs(z) === 4)) continue;
+                let c = COLORS.helmet;
+                if (y >= 12 && y <= 14 && z === 4 && x >= -2 && x <= 2) c = COLORS.visor;
+                if (y === 10 && z < 4 && Math.abs(x) < 4) c = COLORS.skin;
+                if (x===-4 || x===4 || y===10 || y===16 || z===-4 || z===4) addChar(x, y, z, c);
+            }
+        }
+    }
+
+    // --- 4. THREE.JS RUNTIME SCENE SETUP ---
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0xa4c2cb, 15, 65);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 5, 16);
+    camera.lookAt(0, 2.2, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    const dummy = new THREE.Object3D();
+    const colorTool = new THREE.Color();
+    const geometry = new THREE.BoxGeometry(VOXEL_SIZE, VOXEL_SIZE, VOXEL_SIZE);
+    
+    const envMaterial = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.1 });
+    const envMesh = new THREE.InstancedMesh(geometry, envMaterial, envVoxels.length);
+    envVoxels.forEach((v, i) => {
+        dummy.position.set(v.pos[0] * VOXEL_SIZE, v.pos[1] * VOXEL_SIZE, v.pos[2] * VOXEL_SIZE);
+        dummy.updateMatrix(); envMesh.setMatrixAt(i, dummy.matrix);
+        envMesh.setColorAt(i, colorTool.setHex(v.color));
+    });
+    envMesh.receiveShadow = true; envMesh.castShadow = true; scene.add(envMesh);
+
+    const charMaterial = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.1 });
+    const charMesh = new THREE.InstancedMesh(geometry, charMaterial, charVoxels.length);
+    charVoxels.forEach((v, i) => {
+        dummy.position.set(v.pos[0] * VOXEL_SIZE, v.pos[1] * VOXEL_SIZE, v.pos[2] * VOXEL_SIZE);
+        dummy.updateMatrix(); charMesh.setMatrixAt(i, dummy.matrix);
+        charMesh.setColorAt(i, colorTool.setHex(v.color));
+    });
+    charMesh.castShadow = true; charMesh.receiveShadow = true;
+    
+    // Splitting player parts into a structural pivot skeleton for safe struggle animations
+    const charGroup = new THREE.Group(); 
+    const pBodyPivot = new THREE.Group(); 
+    pBodyPivot.add(charMesh);
+    charGroup.add(pBodyPivot);
+    charGroup.position.set(0, 0, 4); 
+    scene.add(charGroup);
+
+    const gunBarrelTip = new THREE.Object3D();
+    gunBarrelTip.position.set(gunX * VOXEL_SIZE, gunY * VOXEL_SIZE, 12 * VOXEL_SIZE);
+    pBodyPivot.add(gunBarrelTip); // Fastens AKM dynamically to body pivot
+
+    const flashMesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshBasicMaterial({ color: COLORS.flash }));
+    flashMesh.visible = false; gunBarrelTip.add(flashMesh);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const sun = new THREE.DirectionalLight(0xfffdf4, 1.2);
+    sun.position.set(20, 35, 15); sun.castShadow = true;
+    sun.shadow.mapSize.width = 2048; sun.shadow.mapSize.height = 2048; scene.add(sun);
+
+    // --- 5. SOFT SMOKE SYSTEM ---
+    function createSoftSmokeTexture() {
+        const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0, 'rgba(168, 24, 24, 0.85)');
+        grad.addColorStop(0.2, 'rgba(150, 20, 20, 0.6)');
+        grad.addColorStop(0.5, 'rgba(130, 18, 18, 0.25)');
+        grad.addColorStop(1, 'rgba(130, 18, 18, 0)');
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
+        return new THREE.CanvasTexture(canvas);
+    }
+
+    const smokeTexture = createSoftSmokeTexture();
+    const smokeParticles = [];
+    const maxSmokeCount = 120;
+    const smokeGroup = new THREE.Group(); scene.add(smokeGroup);
+
+    const smokeSourceX = (dropX + 2) * VOXEL_SIZE;
+    const smokeSourceY = 3.2 * VOXEL_SIZE;
+    const smokeSourceZ = (dropZ + 2) * VOXEL_SIZE;
+
+    const smokeMaterial = new THREE.SpriteMaterial({
+        map: smokeTexture, transparent: true, blending: THREE.NormalBlending, depthWrite: false
+    });
+
+    for (let i = 0; i < maxSmokeCount; i++) {
+        const sprite = new THREE.Sprite(smokeMaterial);
+        sprite.position.set(
+            smokeSourceX + (Math.random() - 0.5) * 0.3,
+            smokeSourceY + (Math.random() * 14), 
+            smokeSourceZ + (Math.random() - 0.5) * 0.3
+        );
+        sprite.scale.set(1.5, 1.5, 1.5);
+        sprite.userData = {
+            vSpeed: 0.03 + Math.random() * 0.02, hSeed: Math.random() * 100, growth: 0.12 + Math.random() * 0.08,
+            maxAge: 250 + Math.random() * 150,
+            age: Math.random() * 200 
+        };
+        smokeGroup.add(sprite); smokeParticles.push(sprite);
+    }
+
+    function resetSmokeParticle(sprite) {
+        sprite.position.set(smokeSourceX + (Math.random() - 0.5) * 0.2, smokeSourceY, smokeSourceZ + (Math.random() - 0.5) * 0.2);
+        sprite.userData.age = 0;
+    }
+
+    // --- 6. ADVANCED SEGMENTED ZOMBIE WITH EXPRESSIONS ---
+    const zombieGroup = new THREE.Group();
+    const zMatSkin = new THREE.MeshStandardMaterial({ color: COLORS.zombieSkin, roughness: 0.8 });
+    const zMatShirt = new THREE.MeshStandardMaterial({ color: COLORS.zombieShirt, roughness: 0.8 });
+    const zMatPants = new THREE.MeshStandardMaterial({ color: COLORS.zombiePants, roughness: 0.8 });
+
+    // Head Container Group to separate expressions safely from global instances
+    const zHeadGroup = new THREE.Group();
+    const zHeadMesh = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), zMatSkin);
+    zHeadGroup.add(zHeadMesh);
+
+    // Isolated Expression Nodes
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+    const mouthMat = new THREE.MeshBasicMaterial({ color: COLORS.mouthDark });
+    
+    const zRightEye = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.12, 0.05), eyeMat); zRightEye.position.set(-0.3, 0.2, 0.71);
+    const zLeftEye = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.12, 0.05), eyeMat); zLeftEye.position.set(0.3, 0.2, 0.71);
+    const zMouthMesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.05), mouthMat); zMouthMesh.position.set(0, -0.2, 0.71);
+    zHeadGroup.add(zRightEye, zLeftEye, zMouthMesh);
+    zHeadGroup.position.set(0, 3.4, 0);
+
+    const zTorso = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.8, 0.8), zMatShirt); zTorso.position.set(0, 1.8, 0);
+    
+    const zRightArm = new THREE.Group();
+    const rArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.6, 0.5), zMatSkin);
+    rArmMesh.position.set(0, -0.6, 0.5); rArmMesh.rotation.x = Math.PI / 2; zRightArm.add(rArmMesh);
+    const rShirtSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 0.55), zMatShirt);
+    rShirtSleeve.position.set(0, -0.1, 0); zRightArm.add(rShirtSleeve);
+    zRightArm.position.set(-0.95, 2.5, 0);
+
+    const zLeftArm = new THREE.Group();
+    const lArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.6, 0.5), zMatSkin);
+    lArmMesh.position.set(0, -0.6, 0.5); lArmMesh.rotation.x = Math.PI / 2; zLeftArm.add(lArmMesh);
+    const lShirtSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 0.55), zMatShirt);
+    lShirtSleeve.position.set(0, -0.1, 0); zLeftArm.add(lShirtSleeve);
+    zLeftArm.position.set(0.95, 2.5, 0);
+
+    const zRightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 0.6), zMatPants); zRightLeg.position.set(-0.4, 0.7, 0);
+    const zLeftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 0.6), zMatPants); zLeftLeg.position.set(0.4, 0.7, 0);
+
+    zombieGroup.add(zHeadGroup, zTorso, zRightArm, zLeftArm, zRightLeg, zLeftLeg);
+    
+    // Exact positioning setup: stands firmly on ground matrix, scaled exactly to player height
+    zombieGroup.position.set(6, -0.25, -6); 
+    zombieGroup.scale.set(0.76, 0.76, 0.76); 
+    zombieGroup.visible = false;
+    scene.add(zombieGroup);
+
+    let physicsParts = [];
+    function detachPart(partMesh, isHead = false) {
+        const worldPos = new THREE.Vector3(); partMesh.getWorldPosition(worldPos);
+        const worldQuat = new THREE.Quaternion(); partMesh.getWorldQuaternion(worldQuat);
+        partMesh.parent.remove(partMesh);
+        scene.add(partMesh);
+        partMesh.position.copy(worldPos); partMesh.quaternion.copy(worldQuat);
+        
+        physicsParts.push({
+            mesh: partMesh,
+            velocity: new THREE.Vector3((Math.random() - 0.5) * 4, isHead ? 7 : 2, isHead ? -8 : -2),
+            rotSpeed: new THREE.Vector3(Math.random() * 5, Math.random() * 5, Math.random() * 5),
+            isHead: isHead,
+            age: 0
+        });
+    }
+
+    // --- 7. CINEMATIC AUTOMATION CORE CLOCK ---
+    let masterTimeline = 0;
+    let cinematicState = 'SANDBOX'; 
+    let activeCinematicBullet = null;
+    let targetRotationX = 0; let targetRotationY = 0;
+    let stateClock = 0; // Local counter for sub-state durations
+
+    window.addEventListener('pointermove', (e) => {
+        if (controlsLocked) return;
+        targetRotationY = -(e.clientX / window.innerWidth - 0.5) * 1.4;
+        targetRotationX = -(e.clientY / window.innerHeight - 0.5) * 0.5; 
+    });
+
+    const bullets = [];
+    function createBullet(isCinematicTarget = null) {
+        flashMesh.visible = true; setTimeout(() => { flashMesh.visible = false; }, 45);
+        const bMesh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.5), new THREE.MeshBasicMaterial({ color: 0xfff200 }));
+        const tipWorldPos = new THREE.Vector3(); gunBarrelTip.getWorldPosition(tipWorldPos);
+        const tipWorldQuat = new THREE.Quaternion(); gunBarrelTip.getWorldQuaternion(tipWorldQuat);
+        
+        bMesh.position.copy(tipWorldPos); bMesh.quaternion.copy(tipWorldQuat);
+        scene.add(bMesh);
+
+        let travelDir;
+        if (isCinematicTarget) {
+            travelDir = new THREE.Vector3().subVectors(isCinematicTarget, tipWorldPos).normalize();
+            bMesh.lookAt(isCinematicTarget);
+        } else {
+            travelDir = new THREE.Vector3(0, 0, 1).applyQuaternion(tipWorldQuat).normalize();
+        }
+
+        const bData = { mesh: bMesh, dir: travelDir, age: 0, target: isCinematicTarget };
+        if (isCinematicTarget) activeCinematicBullet = bData;
+        else bullets.push(bData);
+
+        pBodyPivot.rotation.x -= 0.06; // Recoil animation kick back
+    }
+
+    const fireBtnElement = document.getElementById('fireBtn');
+    fireBtnElement.addEventListener('click', (e) => { e.stopPropagation(); if(!controlsLocked) createBullet(); });
+    window.addEventListener('pointerdown', (e) => { if(e.target.id !== 'fireBtn' && !controlsLocked) createBullet(); });
+
+    function resetEntireEnvironmentState() {
+        // Safe context recovery cleanup loop
+        physicsParts.forEach(p => scene.remove(p.mesh));
+        physicsParts = [];
+        
+        bullets.forEach(b => scene.remove(b.mesh));
+        bullets.length = 0;
+        
+        if (activeCinematicBullet) { scene.remove(activeCinematicBullet.mesh); activeCinematicBullet = null; }
+        
+        // Clear modified local structures completely before re-attaching limbs
+        zHeadGroup.position.set(0, 3.4, 0);
+        zHeadGroup.rotation.set(0, 0, 0);
+        zRightArm.position.set(-0.95, 2.5, 0);
+        zRightArm.rotation.set(0, 0, 0);
+        
+        // Re-attach zombie limbs cleanly to standard transform trees
+        zombieGroup.add(zHeadGroup);
+        zombieGroup.add(zRightArm);
+        zombieGroup.add(zRightLeg);
+        
+        // Clear modifiers
+        eyeMat.color.setHex(0x111111);
+        zMouthMesh.scale.set(1, 1, 1);
+        zombieGroup.rotation.set(0, 0, 0);
+        zombieGroup.position.set(6, -0.25, -6);
+        zombieGroup.visible = false;
+
+        // Reset player profiles
+        charGroup.position.set(0, 0, 4);
+        charGroup.rotation.set(0, 0, 0);
+        pBodyPivot.position.set(0, 0, 0);
+        pBodyPivot.rotation.set(0, 0, 0);
+        gunBarrelTip.rotation.set(0, 0, 0);
+        gunBarrelTip.position.set(gunX * VOXEL_SIZE, gunY * VOXEL_SIZE, 12 * VOXEL_SIZE);
+
+        zLeftArm.rotation.set(0, 0, 0);
+        rArmMesh.rotation.set(Math.PI / 2, 0, 0);
+        lArmMesh.rotation.set(Math.PI / 2, 0, 0);
+
+        document.getElementById('victoryBanner').classList.remove('show');
+        document.getElementById('instructions').innerHTML = "ERANGEL SURVIVAL<br>Sandbox mode active. Look around and shoot!";
+        
+        masterTimeline = 0;
+        stateClock = 0;
+        globalTimeScale = 1.0;
+        controlsLocked = false;
+        fireBtnElement.disabled = false;
+    }
+
+    // --- 8. GRAPHICS & CINEMATIC RUNTIME ENGINE INTERPOLATION ---
+    const clock = new THREE.Clock();
+
+    function animate() {
+        requestAnimationFrame(animate);
+        
+        const rawDelta = clock.getDelta();
+        const delta = rawDelta * globalTimeScale;
+        
+        // Force state clock progression based on unscaled delta to protect loop time benchmarks from stalling out
+        stateClock += rawDelta;
+
+        // --- THE SEQUENCER TIMELINE MACHINE ---
+        if (cinematicState === 'SANDBOX' && stateClock > 3.5) {
+            cinematicState = 'ZOMBIE_SPAWN';
+            stateClock = 0;
+            controlsLocked = true;
+            fireBtnElement.disabled = true;
+            zombieGroup.visible = true;
+            document.getElementById('instructions').innerHTML = "WARNING: Zombie threat closing in!";
+        }
+
+        if (cinematicState !== 'SANDBOX' && cinematicState !== 'VICTORY_POSE') {
+            // Force tracking lock vectors on target coordinates
+            const pWorldPos = new THREE.Vector3(); charGroup.getWorldPosition(pWorldPos);
+            const zWorldPos = new THREE.Vector3(); zombieGroup.getWorldPosition(zWorldPos);
+            targetRotationY = Math.atan2(zWorldPos.x - pWorldPos.x, zWorldPos.z - pWorldPos.z);
+            targetRotationX = -0.02;
+        }
+
+        // Scripted Execution Timings
+        if (cinematicState === 'ZOMBIE_SPAWN') {
+            zombieGroup.lookAt(charGroup.position.x, zombieGroup.position.y, charGroup.position.z);
+            // Moves smoothly across dock floor platform
+            zombieGroup.translateZ(2.5 * delta);
+            
+            if (zombieGroup.position.distanceTo(charGroup.position) < 6.0) {
+                cinematicState = 'SHOOT_ARM';
+                stateClock = 0;
+                const armTarget = new THREE.Vector3(); zRightArm.getWorldPosition(armTarget);
+                createBullet(armTarget);
+            }
+        } 
+        else if (cinematicState === 'SHOOT_ARM' && !activeCinematicBullet) {
+            // Hand falling sequence padding delay
+            if (stateClock >= 1.2) {
+                cinematicState = 'SHOOT_CHEST';
+                stateClock = 0;
+                const chestTarget = new THREE.Vector3(); zTorso.getWorldPosition(chestTarget);
+                createBullet(chestTarget);
+            }
+        } 
+        else if (cinematicState === 'SHOOT_CHEST' && !activeCinematicBullet) {
+            // Zombie gets furious, opens mouth and sprints forward to grab neck
+            eyeMat.color.setHex(COLORS.angryRed);
+            zMouthMesh.scale.set(1.5, 4.0, 1); // Angry expressions initialized
+            document.getElementById('instructions').innerHTML = "CRITICAL: TARGET IS ENRAGED!";
+            
+            zombieGroup.lookAt(charGroup.position.x, zombieGroup.position.y, charGroup.position.z);
+            zombieGroup.translateZ(5.5 * delta); // High-speed aggressive sprint
+            
+            // Raise arms straight upward into choke position
+            zRightArm.rotation.x = -Math.PI / 3;
+            zLeftArm.rotation.x = -Math.PI / 3;
+
+            if (zombieGroup.position.distanceTo(charGroup.position) < 1.6) {
+                cinematicState = 'CHOKE_GRAB_LIFT';
+                stateClock = 0;
+            }
+        } 
+        else if (cinematicState === 'CHOKE_GRAB_LIFT') {
+            // Perfect frontend matrix alignment positioning for cinematic look structure
+            const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(charGroup.quaternion).normalize();
+            zombieGroup.position.copy(charGroup.position).addScaledVector(dir, 1.1);
+            zombieGroup.position.y = -0.25;
+            zombieGroup.lookAt(charGroup.position.x, zombieGroup.position.y, charGroup.position.z);
+
+            // Lift player off the ground grid safely over linear interpolation values
+            if (stateClock < 1.5) {
+                charGroup.position.y += 1.4 * delta;
+                pBodyPivot.rotation.z = Math.sin(stateClock * 20) * 0.12; // Agonize body tilt translations
+                pBodyPivot.rotation.x = Math.cos(stateClock * 20) * 0.08;
+            } else if (stateClock >= 1.5 && stateClock < 2.5) {
+                // Raise rifle up point blank directly to skull face profile coordinates smoothly
+                const headWorldPos = new THREE.Vector3(); zHeadGroup.getWorldPosition(headWorldPos);
+                gunBarrelTip.lookAt(headWorldPos);
+            } else if (stateClock >= 2.5) {
+                cinematicState = 'SHOOT_HEAD_SLOMO';
+                stateClock = 0;
+                globalTimeScale = 0.03; // Matrix extreme slow-motion factor trigger
+                const headTarget = new THREE.Vector3(); zHeadGroup.getWorldPosition(headTarget);
+                createBullet(headTarget);
+            }
+        } 
+        else if (cinematicState === 'SHOOT_HEAD_SLOMO' && !activeCinematicBullet) {
+            cinematicState = 'VICTORY_POSE';
+            stateClock = 0;
+            globalTimeScale = 1.0; // Restore clock pacing immediately upon impact
+            
+            detachPart(zHeadGroup, true); // Blows head out off platform bounds like a ball
+            document.getElementById('victoryBanner').classList.add('show');
+            document.getElementById('instructions').innerHTML = "WINNER WINNER CHICKEN DINNER!";
+        } 
+        else if (cinematicState === 'VICTORY_POSE') {
+            // Player drops back to platform grid floor safely
+            if (charGroup.position.y > 0) charGroup.position.y -= 5 * rawDelta;
+            if (charGroup.position.y < 0) charGroup.position.y = 0;
+            
+            // Straighten body bones out of struggle matrices smoothly
+            pBodyPivot.rotation.set(0, 0, 0);
+            charGroup.rotation.x = 0; // Unlock struggle look pitch angles
+
+            // Zombie torso collapses flat backwards onto the floor boundary setup
+            if (zombieGroup.rotation.x > -Math.PI / 2) zombieGroup.rotation.x -= 3 * rawDelta;
+            if (zombieGroup.position.y > -0.7) zombieGroup.position.y -= 2 * rawDelta;
+
+            // Premium Cinematic Pose: puts boot up on the body, points AKM triumphantly to sky
+            pBodyPivot.position.set(0, 0.2, 0.3); // Steps forward onto chest cavity
+            gunBarrelTip.rotation.x = -Math.PI / 2.5; // High angles vector track upward
+
+            if (stateClock >= 4.0 && stateClock < 5.0) {
+                document.getElementById('victoryBanner').classList.remove('show');
+            } 
+            else if (stateClock >= 10.0) {
+                // Exactly 10 seconds post animation display, restart sequence loop safely
+                resetEntireEnvironmentState();
+                cinematicState = 'SANDBOX';
+            }
+        }
+
+        // --- BULLET LOGIC MIGRATIONS ---
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            const b = bullets[i];
+            b.mesh.position.addScaledVector(b.dir, 0.95 * globalTimeScale);
+            b.age += 1 * globalTimeScale;
+            if (b.age > 35) { scene.remove(b.mesh); bullets.splice(i, 1); }
+        }
+
+        if (activeCinematicBullet) {
+            const b = activeCinematicBullet;
+            b.mesh.position.addScaledVector(b.dir, 1.25 * globalTimeScale);
+            
+            if (b.mesh.position.distanceTo(b.target) < 0.4 || b.age > 100) {
+                scene.remove(b.mesh);
+                activeCinematicBullet = null;
+
+                if (cinematicState === 'SHOOT_ARM') {
+                    detachPart(zRightArm, false); // Severed arm falling animation loop kicks off
+                }
+            }
+            b.age += 1 * globalTimeScale;
+        }
+
+        // --- PHYSICS FRAME ENGINE ---
+        for (let i = physicsParts.length - 1; i >= 0; i--) {
+            const p = physicsParts[i];
+            p.age += rawDelta;
+            
+            // Delete pieces out of the system environment completely after 3 seconds so they don't linger
+            if (p.age > 3.0) {
+                scene.remove(p.mesh);
+                physicsParts.splice(i, 1);
+                continue;
+            }
+
+            p.velocity.y -= 0.22 * globalTimeScale; // Gravity acceleration vectors
+            p.mesh.position.addScaledVector(p.velocity, globalTimeScale);
+            p.mesh.rotation.x += p.rotSpeed.x * globalTimeScale * 0.1;
+            p.mesh.rotation.y += p.rotSpeed.y * globalTimeScale * 0.1;
+
+            // Hard boundary collision limit check against the floor plane setup (-0.8)
+            if (p.mesh.position.y <= -0.8) {
+                p.mesh.position.y = -0.8;
+                if (p.isHead) {
+                    p.velocity.y *= -0.55; // High physics elasticity bounce factor
+                    p.velocity.x *= 0.8;
+                    p.velocity.z *= 0.8;
+                } else {
+                    p.velocity.set(0, 0, 0); p.rotSpeed.set(0, 0, 0); // Arm cleanly lands flat
+                }
+            }
+        }
+
+        // Camera track controls interpolation speed curves
+        charGroup.rotation.y += (targetRotationY - charGroup.rotation.y) * 0.12;
+        charGroup.rotation.x += (targetRotationX - charGroup.rotation.x) * 0.12;
+
+        // --- DENSE SMOKE PLUME UPDATE LOOP ---
+        smokeParticles.forEach((p) => {
+            const data = p.userData;
+            data.age += 1.2 * globalTimeScale;
+            p.position.y += data.vSpeed * globalTimeScale;
+            p.position.x += Math.sin(data.age * 0.015 + data.hSeed) * 0.012 * globalTimeScale;
+            p.position.z += Math.cos(data.age * 0.012 + data.hSeed) * 0.008 * globalTimeScale;
+            const currentScale = 1.5 + (p.position.y - smokeSourceY) * data.growth;
+            p.scale.set(currentScale, currentScale, currentScale);
+            const lifeRatio = data.age / data.maxAge;
+            p.material.opacity = Math.max(0, (1 - lifeRatio) * 0.65);
+            if (p.position.y > smokeSourceY + 14 || lifeRatio >= 1) { resetSmokeParticle(p); }
+        });
+
+        renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+</script>
+</body>
+</html>

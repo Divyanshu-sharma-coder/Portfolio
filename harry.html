@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Procedural Voxel Wizard - Enhanced</title>
+    <style>
+        body { margin: 0; background: #0a0a12; overflow: hidden; cursor: crosshair; }
+        canvas { display: block; }
+        #instructions {
+            position: absolute; top: 20px; left: 20px; color: white;
+            font-family: sans-serif; pointer-events: none; text-shadow: 1px 1px 2px black;
+        }
+    </style>
+</head>
+<body>
+<div id="instructions">Move your mouse to make him look around!<br>Platform stays still.</div>
+
+<script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+
+    // --- 1. CONFIGURATION & PALETTE ---
+    const VOXEL_SIZE = 0.25;
+    const COLORS = {
+        skin:   0xffccaa, hair:   0xd95c14, robe:   0x1a1a1a, shirtY: 0xffd700,
+        shirtR: 0x8b0000, wand:   0x5c4033, eye:    0x000000, pants:  0x222222,
+        shoes:  0x050505, grass:  0x2d4c1e, dirt:   0x3d2817, water:  0x2b6cb0,
+        magic:  0x00ffff
+    };
+
+    // --- 2. VOXEL DATA GENERATORS ---
+    const charVoxels = [];
+    const envVoxels = [];
+
+    function addChar(x, y, z, color) { charVoxels.push({ pos: [x, y, z], color: color }); }
+    function addEnv(x, y, z, color) { envVoxels.push({ pos: [x, y, z], color: color }); }
+
+    // --- BUILD ENVIRONMENT (Static) ---
+    const radius = 18;
+    for (let x = -radius; x <= radius; x++) {
+        for (let z = -radius; z <= radius; z++) {
+            if (x * x + z * z <= radius * radius) {
+                // Dirt base
+                addEnv(x, -2, z, COLORS.dirt);
+                addEnv(x, -3, z, COLORS.dirt);
+
+                // Pond offset
+                const pondX = x - 7;
+                const pondZ = z - 6;
+                if (pondX * pondX + pondZ * pondZ <= 25) {
+                    addEnv(x, -1, z, COLORS.water); // Water level is slightly lower
+                } else {
+                    addEnv(x, -1, z, COLORS.grass); // Grass level
+                    // Sparkly magic grass bits
+                    if(Math.random() < 0.03) addEnv(x, 0, z, COLORS.magic);
+                }
+            }
+        }
+    }
+
+    // --- BUILD CHARACTER (Interactive) ---
+    // Y=0 is ground level for the character
+
+    // LEGS & SHOES (Y: 0 to 2)
+    for (let y = 0; y <= 2; y++) {
+        for (let z = -1; z <= 1; z++) {
+            // Right Leg
+            for (let x = -2; x <= -1; x++) addChar(x, y, z, y === 0 ? COLORS.shoes : COLORS.pants);
+            // Left Leg
+            for (let x = 1; x <= 2; x++) addChar(x, y, z, y === 0 ? COLORS.shoes : COLORS.pants);
+        }
+    }
+
+    // TORSO (Y: 3 to 7)
+    for (let y = 3; y <= 7; y++) {
+        for (let x = -3; x <= 3; x++) {
+            for (let z = -2; z <= 2; z++) {
+                let c = COLORS.robe;
+                // V-Neck Gryffindor shirt pattern in the front
+                if (z === 2 && x >= -1 && x <= 1) {
+                    if (y < 6) c = (y % 2 === 0) ? COLORS.shirtR : COLORS.shirtY;
+                    else if (x === 0) c = COLORS.skin; // Neck peeking through
+                }
+                addChar(x, y, z, c);
+            }
+        }
+    }
+
+    // ARMS & WAND
+    for (let y = 3; y <= 6; y++) {
+        for (let z = -1; z <= 1; z++) {
+            // Left Arm (Resting)
+            addChar(4, y, z, y === 3 ? COLORS.skin : COLORS.robe);
+            // Right Arm (Raised slightly)
+            addChar(-4, y + 1, z + 2, y === 3 ? COLORS.skin : COLORS.robe);
+        }
+    }
+    // Wand (Extending from right hand)
+    addChar(-4, 5, 4, COLORS.wand);
+    addChar(-4, 6, 5, COLORS.wand);
+    addChar(-4, 7, 6, COLORS.wand);
+    addChar(-4, 8, 7, COLORS.magic); // Magic tip
+
+    // FUNKO POP HEAD (Y: 8 to 15)
+    for (let y = 8; y <= 15; y++) {
+        for (let x = -5; x <= 5; x++) {
+            for (let z = -4; z <= 4; z++) {
+                // Round off the harsh 8 corners of the box for a Funko look
+                if ((x === -5 || x === 5) && (z === -4 || z === 4) && (y === 8 || y === 15)) continue;
+
+                let c = COLORS.skin;
+
+                // Hair logic (Top, back, and messy front fringes)
+                if (y >= 14 || z <= -3) c = COLORS.hair;
+                if (y === 13 && z === 4 && (x === -4 || x === 4 || x === -1)) c = COLORS.hair; // Fringes
+                if (y >= 11 && (x === -5 || x === 5)) c = COLORS.hair; // Sideburns
+
+                // Eyes (Big and spaced out)
+                if (y >= 10 && y <= 11 && z === 4 && (x === -2 || x === 2)) c = COLORS.eye;
+
+                // Keep hollow for performance
+                if (x===-5 || x===5 || y===8 || y===15 || z===-4 || z===4) {
+                    addChar(x, y, z, c);
+                }
+            }
+        }
+    }
+
+    // --- 3. THREE.JS RENDERING ---
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x0a0a12, 10, 50); // Adds atmospheric depth
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 5, 16);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    // Add shadow support
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    // Reusable geometry and material
+    const geometry = new THREE.BoxGeometry(VOXEL_SIZE, VOXEL_SIZE, VOXEL_SIZE);
+    const material = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.1 });
+    
+    // Build Environment Mesh
+    const envMesh = new THREE.InstancedMesh(geometry, material, envVoxels.length);
+    const dummy = new THREE.Object3D();
+    const colorTool = new THREE.Color();
+    envVoxels.forEach((v, i) => {
+        dummy.position.set(v.pos[0] * VOXEL_SIZE, v.pos[1] * VOXEL_SIZE, v.pos[2] * VOXEL_SIZE);
+        dummy.updateMatrix();
+        envMesh.setMatrixAt(i, dummy.matrix);
+        envMesh.setColorAt(i, colorTool.setHex(v.color));
+    });
+    envMesh.receiveShadow = true;
+    scene.add(envMesh);
+
+    // Build Character Mesh
+    const charMesh = new THREE.InstancedMesh(geometry, material, charVoxels.length);
+    charVoxels.forEach((v, i) => {
+        dummy.position.set(v.pos[0] * VOXEL_SIZE, v.pos[1] * VOXEL_SIZE, v.pos[2] * VOXEL_SIZE);
+        dummy.updateMatrix();
+        charMesh.setMatrixAt(i, dummy.matrix);
+        charMesh.setColorAt(i, colorTool.setHex(v.color));
+    });
+    charMesh.castShadow = true;
+
+    // Create the rotating group
+    const charGroup = new THREE.Group();
+    charGroup.add(charMesh);
+    scene.add(charGroup);
+
+    // Lights
+    const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambient);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(10, 20, 10);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    // --- 4. FIXED CURSOR INTERACTION ---
+    let targetRotationX = 0;
+    let targetRotationY = 0;
+
+    window.addEventListener('pointermove', (e) => {
+        // THE FIX: Notice the negative sign "-" before the parenthesis. This inverts the math!
+        targetRotationY = -(e.clientX / window.innerWidth - 0.5) * 1.5;
+        targetRotationX = -(e.clientY / window.innerHeight - 0.5) * 0.8; 
+    });
+
+    // --- 5. ANIMATION LOOP ---
+    function animate() {
+        requestAnimationFrame(animate);
+        
+        // Smooth rotation following cursor
+        charGroup.rotation.y += (targetRotationY - charGroup.rotation.y) * 0.08;
+        charGroup.rotation.x += (targetRotationX - charGroup.rotation.x) * 0.08;
+        
+        // Gentle magical hovering for the character ONLY
+        charGroup.position.y = Math.sin(Date.now() * 0.002) * 0.15;
+
+        renderer.render(scene, camera);
+    }
+    animate();
+
+    // Responsive window
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+</script>
+</body>
+</html>

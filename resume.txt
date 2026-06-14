@@ -1,0 +1,73 @@
+# Divyanshu Jyotishi
+**AI/ML Engineer Intern (Microsoft R&D)**
+Jaipur, Rajasthan, India | +91-8302912346 | divyanshusharma20062515@gmail.com
+LinkedIn: linkedin.com/in/divyanshu-jyotishi-17729036b | GitHub: github.com/Divyanshu-sharma-coder
+
+---
+
+## Professional Summary
+Driven and detail-oriented AI/ML engineer with proven expertise in designing and deploying scalable machine learning solutions. Currently an AI Engineer Intern at Microsoft India R&D, developing end-to-end AI systems and predictive models. Two-time Microsoft hackathon winner and Google Gemini Student Ambassador 2026, recognized for delivering innovative AI/ML prototypes and applications. Strong foundation in Python, deep learning, and data analytics, with hands-on experience building intelligent game AIs, generative AI agents, and RAG systems to solve complex real-world problems.
+
+---
+
+## Technical Skills
+- **Machine Learning & AI:** TensorFlow, PyTorch, Scikit-learn, Keras, Hugging Face, Reinforcement Learning, Neural Networks, Generative AI (RAG, LLM), Natural Language Processing, Computer Vision
+- **Programming & Tools:** Python, Pandas, NumPy, SQL, Git, Docker, Linux, GitHub, Streamlit, Jupyter, SAS, Tableau
+- **Data & Analytics:** Feature Engineering, Predictive Modeling, Data Visualization, Statistical Analysis, Experimentation, A/B Testing
+- **Project & Collaboration:** Agile/Scrum, Peer Mentoring, Technical Presentations, Cross-functional Teamwork, Open Source Development
+
+---
+
+## Experience
+
+**AI Engineer Intern**
+*Microsoft India R&D (Remote, Gurugram)* - Nov 2025 to May 2026
+- Engineered and deployed large-scale machine learning models to address complex real-world problems, enhancing predictive accuracy and system efficiency.
+- Designed end-to-end ML pipelines (data cleaning, feature engineering, model training, evaluation, deployment) using Python and industry-standard frameworks (TensorFlow, PyTorch).
+- Developed interactive AI-driven prototypes, including intelligent game AI systems and predictive analytics tools, by integrating real-world datasets and domain knowledge.
+- Collaborated with research and development teams to incorporate generative AI (Google Gemini, NLP) techniques, improving solution functionality, scalability, and user engagement.
+- Conducted continuous experimentation with advanced AI methodologies (e.g., transformer models, reasoning algorithms) to optimize system performance and innovation.
+
+**Gemini Student Ambassador (Campus Program)**
+*Google - Campus Ambassador (Communique)* - Mar 2026 to Present
+- Selected as a Google Gemini Student Ambassador to promote generative AI adoption on campus; organized and led workshops, hackathons, and demos focused on AI/ML tools.
+- Educated 100+ peers on leveraging Google Gemini and other AI platforms for coding, projects, and assignments, significantly boosting AI literacy and engagement in the student community.
+- Developed and delivered high-impact content and technical sessions, translating complex AI concepts (machine learning, NLP, computer vision) into accessible hands-on experiences.
+- Built a strong AI-driven student network by mentoring and collaborating with campus organizations, fostering a culture of innovation and continuous learning.
+
+---
+
+## Selected Projects
+
+- **GitHub MCP Agent (AI Repository Explorer):** Developed a production-ready Streamlit application that enables natural language queries on GitHub repositories. Leveraged Model Context Protocol (MCP) and an agent-based framework to analyze issues, pull requests, and code with zero hallucination. Implemented Dockerized GitHub MCP Server and OpenAI models to fetch and reason over verifiable repo data, producing structured, link-backed insights.
+- **Multimodal AI Coding Agent:** Architected an open-source, multimodal AI system combining Google Gemini-Flash (vision) and OpenAI o3-mini for solving coding problems. Designed a pipeline where images or text prompts are parsed into coding tasks, auto-generated as Python solutions, and safely executed in an AST-validated, sandboxed environment. Employed agent orchestration and strict security checks to ensure robust, extendable code generation without runtime failures.
+- **3D AI-Powered Game (Pygame):** Engineered a sophisticated first-person shooter-like environment using Pygame. Developed advanced AI agents with decision-making and state management capabilities, simulating realistic 3D perspectives and enemy behaviors. Focused on AI-driven gameplay mechanics (dynamic spawning, pathfinding, collision handling) and created a modular, scalable game architecture to blend game development with artificial intelligence research.
+- **Agentic RAG System (Reasoned Retrieval-Augmented Generation):** Built an FAANG-style RAG pipeline with multiple AI agents (query rewriter, retriever, reasoner, verifier, reflector) using Google Gemini for planning and reasoning. Ensured response accuracy by enforcing strict rules: no hallucinations, grounded answers only from trusted context, and confidence-based answer acceptance. Integrated hybrid retrieval (BM25 + vector search) and feedback loops so the system iteratively refines answers until they meet confidence thresholds.
+- **DeepSeek Local RAG Agent:** Created a private, offline RAG-based reasoning assistant using Ollama local LLMs and vector embeddings (Snowflake Arctic + Qdrant). Engineered the system to process PDFs and documents entirely on-device (no cloud), combining document understanding with web search fallback. Delivered an intuitive Streamlit UI and robust RAG pipeline, empowering users to query sensitive data securely while maintaining full data ownership.
+
+---
+
+## Education
+
+**Bachelor of Technology in Artificial Intelligence & Machine Learning** - Poornima University, Jaipur (2025 - 2029)
+- Tech Coordinator and Community Manager for AI club; led workshops on machine learning and coding.
+- Relevant Coursework: Data Structures and Algorithms, Neural Networks, Computer Vision, Statistical Learning, Natural Language Processing.
+
+---
+
+## Certifications
+
+- **Anthropic Claude Code Certification** - Claude AI (Generative AI, 2026)
+- **JPMorgan Chase Virtual Experience (Data Analytics)** - JPMorgan Chase (2026)
+- **Deloitte Virtual Experience (Client Management)** - Deloitte (2026)
+- **Red Bull Off-Premise Sales Simulation** - Red Bull (2026)
+- **Microsoft Certified: Analyzing and Visualizing Data with Microsoft Power BI** (2025)
+
+---
+
+## Honors and Achievements
+
+- **Google Gemini Student Ambassador (2026):** Selected among top candidates to promote cutting-edge AI technology at Poornima University.
+- **Microsoft R&D Hackathon Champion (2x Winner):** Led winning teams to first place in two corporate hackathons (2023, 2024) by developing innovative AI/ML solutions under tight deadlines.
+- **Open Source Contributor:** Authored and open-sourced multiple advanced AI projects on GitHub, attracting community interest and collaboration.
+- **Virtual Experience Laureate:** Completed business and analytics case studies (Deloitte, Red Bull, JPMorgan) with distinction, showcasing cross-domain problem-solving skills.
